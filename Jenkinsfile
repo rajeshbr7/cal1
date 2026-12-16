@@ -14,12 +14,15 @@ pipeline {
 
     stages {
 
+        // Stage 1: Get source code from GitHub
         stage('Checkout') {
             steps {
+                echo 'Checking out source code from GitHub...'
                 checkout scm
             }
         }
 
+        // Stage 2: Compile and test Java application
         stage('Build') {
             steps {
                 echo 'Building Java Calculator Application...'
@@ -27,6 +30,7 @@ pipeline {
             }
         }
 
+        // Stage 3: Build Docker image
         stage('Docker Build') {
             steps {
                 echo 'Building Docker Image...'
@@ -34,6 +38,7 @@ pipeline {
             }
         }
 
+        // Stage 4: Login to Docker Hub and push image
         stage('Docker Hub Login and Push') {
             steps {
                 withCredentials([usernamePassword(
@@ -42,9 +47,6 @@ pipeline {
                     passwordVariable: 'DOCKER_TOKEN'
                 )]) {
                     powershell '''
-                        $OutputEncoding = [Console]::OutputEncoding =
-                            New-Object System.Text.UTF8Encoding
-
                         $env:DOCKER_TOKEN |
                             docker login --username $env:DOCKER_USER --password-stdin
 
@@ -66,12 +68,15 @@ pipeline {
     }
 
     post {
+
         success {
-            echo 'SUCCESS: Java application built and Docker image pushed!'
+            echo 'SUCCESS: Java application built successfully!'
+            echo 'SUCCESS: Docker image pushed to Docker Hub!'
         }
 
         failure {
-            echo 'FAILURE: Check the Jenkins Console Output.'
+            echo 'FAILURE: Pipeline execution failed.'
+            echo 'Please check Jenkins Console Output.'
         }
 
         always {
