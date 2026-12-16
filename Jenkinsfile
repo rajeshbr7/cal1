@@ -1,59 +1,57 @@
 pipeline {
     agent any
-
-    environment {
-        // Update 'cal-app' to your desired Docker Hub repository name
-        IMAGE_NAME = "rajesh1907/cal-app"
-        IMAGE_TAG  = "${env.BUILD_NUMBER}"
+    tools {
+        jdk 'JDK17'
+        maven 'Maven3'
     }
-
+    environment {
+        IMAGE_NAME = 'DOCKERHUB_USERNAME/dockerhub-java-app'
+        IMAGE_TAG = 'latest'
+    }
     stages {
         stage('Checkout') {
             steps {
                 checkout scm
             }
         }
-
-        stage('Build Docker Image') {
+        stage('Build') {
             steps {
-                powershell '''
-                    docker build -t "$env:IMAGE_NAME`:$env:IMAGE_TAG" -t "$env:IMAGE_NAME`:latest" .
-                    if ($LASTEXITCODE -ne 0) { throw "Docker build failed" }
-                '''
+                bat 'mvn -B clean package'
             }
         }
-
-        stage('Docker Hub Login & Push') {
+        stage('Docker Build') {
+            steps {
+                bat 'docker build -t %IMAGE_NAME%:%IMAGE_TAG% .'
+            }
+        }
+        stage('Docker Hub Login and Push') {
             steps {
                 withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-creds', // Replace with your exact ID from Manage Jenkins -> Credentials
+                    credentialsId: 'dockerhub-credentials',
                     usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_PASS'
+                    passwordVariable: 'DOCKER_TOKEN'
                 )]) {
-                    powershell '''
-                        $user = $env:DOCKER_USER.Trim()
-                        $pass = $env:DOCKER_PASS.Trim()
-
-                        Write-Host "Logging in as: $user"
-                        Write-Host "Token length: $($pass.Length)"
-
-                        $pass | docker login -u $user --password-stdin
-                        if ($LASTEXITCODE -ne 0) { throw "Docker Hub login failed" }
-
-                        docker push "$env:IMAGE_NAME`:$env:IMAGE_TAG"
-                        if ($LASTEXITCODE -ne 0) { throw "Docker push (build tag) failed" }
-
-                        docker push "$env:IMAGE_NAME`:latest"
-                        if ($LASTEXITCODE -ne 0) { throw "Docker push (latest tag) failed" }
+                    bat '''
+                        @echo off
+                        echo %DOCKER_TOKEN% | docker login -u %DOCKER_USER% --password-stdin
+                        if errorlevel 1 exit /b 1
+                        docker push %IMAGE_NAME%:%IMAGE_TAG%
+                        if errorlevel 1 exit /b 1
+                        docker logout
                     '''
                 }
             }
         }
     }
-
     post {
+        success {
+            echo 'Application built and Docker image pushed successfully.'
+        }
+        failure {
+            echo 'Pipeline failed. Check the Console Output.'
+        }
         always {
-            powershell 'docker logout'
+            echo 'Pipeline execution finished.'
         }
     }
 }
