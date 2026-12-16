@@ -14,7 +14,7 @@ pipeline {
 
     stages {
 
-        // Stage 1: Get source code from GitHub
+        // Stage 1: Checkout source code
         stage('Checkout') {
             steps {
                 echo 'Checking out source code from GitHub...'
@@ -22,7 +22,7 @@ pipeline {
             }
         }
 
-        // Stage 2: Compile and test Java application
+        // Stage 2: Build Java application and run tests
         stage('Build') {
             steps {
                 echo 'Building Java Calculator Application...'
@@ -38,7 +38,7 @@ pipeline {
             }
         }
 
-        // Stage 4: Login to Docker Hub and push image
+        // Stage 4: Docker Hub login and push
         stage('Docker Hub Login and Push') {
             steps {
                 withCredentials([usernamePassword(
@@ -47,6 +47,14 @@ pipeline {
                     passwordVariable: 'DOCKER_TOKEN'
                 )]) {
                     powershell '''
+                        Write-Host "Checking Docker Hub credentials..."
+
+                        Write-Host "Docker username received by Jenkins: $env:DOCKER_USER"
+
+                        if ([string]::IsNullOrWhiteSpace($env:DOCKER_TOKEN)) {
+                            throw "Docker token is empty"
+                        }
+
                         $env:DOCKER_TOKEN |
                             docker login --username $env:DOCKER_USER --password-stdin
 
@@ -54,11 +62,15 @@ pipeline {
                             throw "Docker Hub login failed"
                         }
 
+                        Write-Host "Docker Hub login successful"
+
                         docker push "$($env:IMAGE_NAME):$($env:IMAGE_TAG)"
 
                         if ($LASTEXITCODE -ne 0) {
                             throw "Docker image push failed"
                         }
+
+                        Write-Host "Docker image pushed successfully!"
 
                         docker logout
                     '''
@@ -70,13 +82,13 @@ pipeline {
     post {
 
         success {
-            echo 'SUCCESS: Java application built successfully!'
+            echo 'SUCCESS: Java application built!'
             echo 'SUCCESS: Docker image pushed to Docker Hub!'
         }
 
         failure {
             echo 'FAILURE: Pipeline execution failed.'
-            echo 'Please check Jenkins Console Output.'
+            echo 'Check the Jenkins Console Output.'
         }
 
         always {
