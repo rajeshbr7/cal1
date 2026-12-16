@@ -1,46 +1,73 @@
+
 pipeline {
     agent any
 
     tools {
+        jdk 'JDK25'
         maven 'Maven3'
-        dockerTool 'Docker'
     }
 
     environment {
-        DOCKER_IMAGE = "rajesh1907/simplecalculator"
-        PATH = "${tool 'Docker'}/bin:${env.PATH}"
+        IMAGE_NAME = 'rajesh1907/dockerhub-java-app'
+        IMAGE_TAG = 'latest'
     }
 
     stages {
 
         stage('Checkout') {
             steps {
+                echo 'Checking out source code...'
                 checkout scm
             }
         }
 
-        stage('Build and Test') {
+        stage('Build') {
             steps {
-                sh 'mvn clean package'
+                echo 'Building Java Calculator Application...'
+                bat 'mvn -B clean package'
             }
         }
 
-        stage('Build Docker Image') {
+        stage('Docker Build') {
             steps {
-                sh 'docker build -t $DOCKER_IMAGE:latest .'
+                echo 'Building Docker Image...'
+                bat 'docker build --no-cache -t %IMAGE_NAME%:%IMAGE_TAG% .'
             }
         }
 
-        stage('Push to Docker Hub') {
+        stage('Docker Hub Login and Push') {
             steps {
                 withCredentials([usernamePassword(
                     credentialsId: 'dockerhub-credentials',
                     usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_PASS'
+                    passwordVariable: 'DOCKER_TOKEN'
                 )]) {
-                    sh 'echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin'
-                    sh 'docker push $DOCKER_IMAGE:latest'
-                    sh 'docker logout'
+                    powershell '''
+                        Write-Host "Docker username: $env:DOCKER_USER"
+
+                        if ([string]::IsNullOrWhiteSpace($env:DOCKER_TOKEN)) {
+                            throw "Docker token is empty"
+                        }
+
+                        $env:DOCKER_TOKEN |
+                            docker login --username $env:DOCKER_USER --password-stdin
+
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Docker Hub login failed"
+                        }
+
+                        Write-Host "Docker Hub login successful"
+
+                        docker push "$($env:IMAGE_NAME):$($env:IMAGE_TAG)"
+
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Docker image push failed"
+                        }
+
+                        Write-Host "Docker image pushed successfully!"
+
+                        docker logout
+                    '''
                 }
             }
         }
@@ -48,11 +75,17 @@ pipeline {
 
     post {
         success {
-            echo 'Successfully pushed Docker image to Docker Hub!'
+            echo 'SUCCESS: Java application built!'
+            echo 'SUCCESS: Docker image pushed to Docker Hub!'
         }
 
         failure {
-            echo 'Pipeline failed. Check Console Output.'
+            echo 'FAILURE: Pipeline execution failed.'
+            echo 'Check the Jenkins Console Output.'
+        }
+
+        always {
+            echo 'Jenkins Pipeline execution completed.'
         }
     }
 }
