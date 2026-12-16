@@ -1,11 +1,11 @@
 pipeline {
     agent any
     tools {
-        jdk 'JDK17'
+        jdk 'JDK25'
         maven 'Maven3'
     }
     environment {
-        IMAGE_NAME = 'rajesh1907/dockerhub-java-app'
+        IMAGE_NAME = 'YOUR_DOCKERHUB_USERNAME/dockerhub-java-app'
         IMAGE_TAG = 'latest'
     }
     stages {
