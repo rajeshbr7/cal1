@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        // Replace 'cal-app' with your desired Docker Hub repository name
+        // Update 'cal-app' to your desired Docker Hub repository name
         IMAGE_NAME = "rajesh1907/cal-app"
         IMAGE_TAG  = "${env.BUILD_NUMBER}"
     }
@@ -10,7 +10,6 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
-                // Pulls your code and Dockerfile from your Git repository
                 checkout scm
             }
         }
@@ -27,12 +26,18 @@ pipeline {
         stage('Docker Hub Login & Push') {
             steps {
                 withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-creds', // Must match the exact ID in Manage Jenkins -> Credentials
+                    credentialsId: 'dockerhub-creds', // Replace with your exact ID from Manage Jenkins -> Credentials
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_PASS'
                 )]) {
                     powershell '''
-                        $env:DOCKER_PASS | docker login -u $env:DOCKER_USER --password-stdin
+                        $user = $env:DOCKER_USER.Trim()
+                        $pass = $env:DOCKER_PASS.Trim()
+
+                        Write-Host "Logging in as: $user"
+                        Write-Host "Token length: $($pass.Length)"
+
+                        $pass | docker login -u $user --password-stdin
                         if ($LASTEXITCODE -ne 0) { throw "Docker Hub login failed" }
 
                         docker push "$env:IMAGE_NAME`:$env:IMAGE_TAG"
@@ -48,7 +53,6 @@ pipeline {
 
     post {
         always {
-            // Clears cached credentials from the Windows Jenkins agent after every run
             powershell 'docker logout'
         }
     }
