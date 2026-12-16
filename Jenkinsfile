@@ -29,7 +29,7 @@ pipeline {
                         @echo off
                         docker build -t %DOCKER_USER%/dockerhub-java-app:%IMAGE_TAG% .
                         if errorlevel 1 exit /b 1
-                        <nul set /p="%DOCKER_TOKEN%"| docker login -u %DOCKER_USER% --password-stdin
+                        echo %DOCKER_TOKEN%| docker login -u %DOCKER_USER% --password-stdin
                         if errorlevel 1 exit /b 1
                         docker push %DOCKER_USER%/dockerhub-java-app:%IMAGE_TAG%
                         if errorlevel 1 exit /b 1
