@@ -5,7 +5,6 @@ pipeline {
         maven 'Maven3'
     }
     environment {
-        IMAGE_NAME = 'rajesh1907/dockerhub-java-app'
         IMAGE_TAG = 'latest'
     }
     stages {
@@ -19,12 +18,7 @@ pipeline {
                 bat 'mvn -B clean package'
             }
         }
-        stage('Docker Build') {
-            steps {
-                bat 'docker build -t %IMAGE_NAME%:%IMAGE_TAG% .'
-            }
-        }
-        stage('Docker Hub Login and Push') {
+        stage('Docker Hub Build and Push') {
             steps {
                 withCredentials([usernamePassword(
                     credentialsId: 'dockerhub-credentials',
@@ -33,9 +27,11 @@ pipeline {
                 )]) {
                     bat '''
                         @echo off
-                        echo %DOCKER_TOKEN%| docker login -u %DOCKER_USER% --password-stdin
+                        docker build -t %DOCKER_USER%/dockerhub-java-app:%IMAGE_TAG% .
                         if errorlevel 1 exit /b 1
-                        docker push %IMAGE_NAME%:%IMAGE_TAG%
+                        <nul set /p="%DOCKER_TOKEN%"| docker login -u %DOCKER_USER% --password-stdin
+                        if errorlevel 1 exit /b 1
+                        docker push %DOCKER_USER%/dockerhub-java-app:%IMAGE_TAG%
                         if errorlevel 1 exit /b 1
                         docker logout
                     '''
@@ -49,9 +45,6 @@ pipeline {
         }
         failure {
             echo 'Pipeline failed. Check the Console Output.'
-        }
-        always {
-            echo 'Pipeline execution finished.'
         }
     }
 }
