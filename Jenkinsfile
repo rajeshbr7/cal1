@@ -1,72 +1,45 @@
-
 pipeline {
     agent any
 
-    tools {
-        jdk 'JDK25'
-        maven 'Maven3'
-    }
-
     environment {
-        IMAGE_NAME = 'rajesh1907/dockerhub-java-app'
-        IMAGE_TAG = 'latest'
+        // Replace 'cal-app' with your desired Docker Hub repository name
+        IMAGE_NAME = "rajesh1907/cal-app"
+        IMAGE_TAG  = "${env.BUILD_NUMBER}"
     }
 
     stages {
-
         stage('Checkout') {
             steps {
-                echo 'Checking out source code...'
+                // Pulls your code and Dockerfile from your Git repository
                 checkout scm
             }
         }
 
-        stage('Build') {
+        stage('Build Docker Image') {
             steps {
-                echo 'Building Java Calculator Application...'
-                bat 'mvn -B clean package'
+                powershell '''
+                    docker build -t "$env:IMAGE_NAME`:$env:IMAGE_TAG" -t "$env:IMAGE_NAME`:latest" .
+                    if ($LASTEXITCODE -ne 0) { throw "Docker build failed" }
+                '''
             }
         }
 
-        stage('Docker Build') {
-            steps {
-                echo 'Building Docker Image...'
-                bat 'docker build --no-cache -t %IMAGE_NAME%:%IMAGE_TAG% .'
-            }
-        }
-
-        stage('Docker Hub Login and Push') {
+        stage('Docker Hub Login & Push') {
             steps {
                 withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-credentials',
+                    credentialsId: 'dockerhub-creds', // Must match the exact ID in Manage Jenkins -> Credentials
                     usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_TOKEN'
+                    passwordVariable: 'DOCKER_PASS'
                 )]) {
                     powershell '''
-                        Write-Host "Docker username: $env:DOCKER_USER"
+                        $env:DOCKER_PASS | docker login -u $env:DOCKER_USER --password-stdin
+                        if ($LASTEXITCODE -ne 0) { throw "Docker Hub login failed" }
 
-                        if ([string]::IsNullOrWhiteSpace($env:DOCKER_TOKEN)) {
-                            throw "Docker token is empty"
-                        }
+                        docker push "$env:IMAGE_NAME`:$env:IMAGE_TAG"
+                        if ($LASTEXITCODE -ne 0) { throw "Docker push (build tag) failed" }
 
-                        $env:DOCKER_TOKEN |
-                            docker login --username $env:DOCKER_USER --password-stdin
-
-                        if ($LASTEXITCODE -ne 0) {
-                            throw "Docker Hub login failed"
-                        }
-
-                        Write-Host "Docker Hub login successful"
-
-                        docker push "$($env:IMAGE_NAME):$($env:IMAGE_TAG)"
-
-                        if ($LASTEXITCODE -ne 0) {
-                            throw "Docker image push failed"
-                        }
-
-                        Write-Host "Docker image pushed successfully!"
-
-                        docker logout
+                        docker push "$env:IMAGE_NAME`:latest"
+                        if ($LASTEXITCODE -ne 0) { throw "Docker push (latest tag) failed" }
                     '''
                 }
             }
@@ -74,18 +47,9 @@ pipeline {
     }
 
     post {
-        success {
-            echo 'SUCCESS: Java application built!'
-            echo 'SUCCESS: Docker image pushed to Docker Hub!'
-        }
-
-        failure {
-            echo 'FAILURE: Pipeline execution failed.'
-            echo 'Check the Jenkins Console Output.'
-        }
-
         always {
-            echo 'Jenkins Pipeline execution completed.'
+            // Clears cached credentials from the Windows Jenkins agent after every run
+            powershell 'docker logout'
         }
     }
 }
