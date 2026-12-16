@@ -5,7 +5,7 @@ pipeline {
         maven 'Maven3'
     }
     environment {
-        IMAGE_NAME = 'rajeshbr7/dockerhub-java-app'
+        IMAGE_NAME = 'rajesh1907/dockerhub-java-app'
         IMAGE_TAG = 'latest'
     }
     stages {
