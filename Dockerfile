@@ -14,6 +14,6 @@ FROM eclipse-temurin:17-jre
 
 WORKDIR /app
 
-COPY --from=build /app/target/dockerhub-java-app-1.0.jar app.jar
+COPY --from=build /app/target/calculator-0.0.1-SNAPSHOT.jar app.jar
 
-CMD ["java", "-jar", "app.jar"]
+CMD ["java", "-cp", "app.jar", "com.example.App"]
