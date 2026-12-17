@@ -13,9 +13,21 @@ pipeline {
                 checkout scm
             }
         }
-        stage('Build') {
+        stage('Build & Test') {
             steps {
-                bat 'mvn -B clean package'
+                bat 'mvn -B clean verify'
+            }
+            post {
+                always {
+                    junit '**/target/surefire-reports/*.xml'
+                }
+            }
+        }
+        stage('SonarQube Analysis') {
+            steps {
+                withSonarQubeEnv('SonarQube-Local') {
+                    bat 'mvn -B sonar:sonar'
+                }
             }
         }
         stage('Docker Hub Build and Push') {
@@ -41,7 +53,7 @@ pipeline {
     }
     post {
         success {
-            echo 'Application built and Docker image pushed successfully.'
+            echo 'Build, SonarQube analysis, and Docker image push completed successfully.'
         }
         failure {
             echo 'Pipeline failed. Check the Console Output.'
